@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "jsx": "react-jsx",
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "outDir": "dist",
+    "rootDir": ".",
+    "types": ["node", "vitest/globals", "vite/client"]
+  },
+  "include": ["api/**/*.ts", "worker/**/*.ts", "scheduler/**/*.ts", "db/**/*.ts", "tests/**/*.ts", "frontend/**/*.ts", "frontend/**/*.tsx"],
+  "exclude": ["node_modules", "dist", "frontend/dist"]
+}

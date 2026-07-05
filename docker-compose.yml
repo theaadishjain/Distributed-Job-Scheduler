@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler
+      POSTGRES_DB: scheduler
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scheduler -d scheduler"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      target: api
+    command: sh -c "npm run db:migrate && npm run db:seed && npm run dev:api"
+    environment:
+      DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: local-dev-secret-v2
+      FRONTEND_ORIGIN: http://localhost:5173
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:4000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      target: worker
+    command: sh -c "npx tsc && node dist/worker/src/index.js"
+    environment:
+      DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: local-dev-secret-v2
+      WORKER_CONCURRENCY: 4
+      WEBHOOK_TIMEOUT_MS: 60000
+      SHUTDOWN_TIMEOUT_MS: 15000
+    depends_on:
+      api:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: .
+      target: scheduler
+    environment:
+      DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: local-dev-secret-v2
+    depends_on:
+      api:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    environment:
+      VITE_API_URL: http://localhost:4000
+      VITE_WS_URL: http://localhost:4000
+    ports:
+      - "5173:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
